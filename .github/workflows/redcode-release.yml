@@ -30,7 +30,6 @@ jobs:
           mkdir -p release
           install -m 0755 packages/cli/dist/cli-linux-arm64/bin/opencode release/opencode
           tar -czf release/opencode-linux-arm64.tar.gz -C release opencode
-          sha256sum release/opencode-linux-arm64.tar.gz | tee release/opencode-linux-arm64.tar.gz.sha256
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -45,6 +44,6 @@ jobs:
             tar -xzf opencode-linux-arm64.tar.gz
             ./opencode
             ```
+          overwrite_files: true
           files: |
             release/opencode-linux-arm64.tar.gz
-            release/opencode-linux-arm64.tar.gz.sha256
