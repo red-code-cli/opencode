@@ -1,0 +1,97 @@
+---
+title: "Вступ"
+description: "Установіть RedCode, агент для кодування з відкритим кодом, як CLI, десктопний застосунок, вебзастосунок або образ Docker, а потім підключіть провайдера моделей."
+---
+
+RedCode — агент для кодування з відкритим кодом. Ним можна користуватися в терміналі, десктопному застосунку або браузері.
+
+
+## CLI
+
+<CodeTabs
+  id="install"
+  label="Install method"
+  tabs={[
+    { label: "curl", code: "curl -fsSL https://RedCode.ai/v2/install | bash" },
+    { label: "homebrew", code: "brew install anomalyco/tap/RedCode-v2" },
+    { label: "npm", code: "npm install -g @RedCode/cli" },
+    { label: "bun", code: "bun install -g --trust @RedCode/cli" },
+    { label: "pnpm", code: "pnpm add -g --allow-build=@RedCode/cli @RedCode/cli" },
+    { label: "yarn", code: "yarn global add @RedCode/cli" },
+    { label: "vite+", code: "vp install -g @RedCode/cli" },
+    { label: "aur", code: "paru -S RedCode-beta" },
+    { label: "mise", code: "mise use -g RedCode" },
+  ]}
+/>
+
+Пакет npm запускає скрипт postinstall, щоб вибрати бінарник `RedCode` для вашої платформи. У командах Bun і pnpm
+ми явно дозволяємо запуск цього скрипту; Vite+ не потребує додаткового прапорця. Для команди mise потрібна версія 2026.10.9
+або новіша. Старіші версії mise встановлюють RedCode 1.
+
+Менеджери пакетів Windows не підтримуються.
+
+
+Завантажте окремий бінарник CLI для своєї платформи.
+
+- **macOS:** [Apple silicon](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-darwin-arm64.zip) · [Intel](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-darwin-x64.zip) · [Intel (baseline)](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-darwin-x64-baseline.zip)
+- **Windows:** [ARM64](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-windows-arm64.zip) · [x64](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-windows-x64.zip) · [x64 (baseline)](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-windows-x64-baseline.zip)
+- **Linux (glibc):** [ARM64](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-linux-arm64.tar.gz) · [x64](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-linux-x64.tar.gz) · [x64 (baseline)](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-linux-x64-baseline.tar.gz)
+- **Linux (musl):** [ARM64](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-linux-arm64-musl.tar.gz) · [x64](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-linux-x64-musl.tar.gz) · [x64 (baseline)](https://RedCode.ai/update/api/latest/cli/RedCode/RedCode-linux-x64-baseline-musl.tar.gz)
+
+## Desktop
+
+Завантажте останню збірку RedCode Desktop для своєї платформи.
+
+- **macOS:** [Apple silicon](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-mac-arm64.dmg) · [Intel](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-mac-x64.dmg)
+- **Windows:** [x64](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-win-x64.exe) · [ARM64](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-win-arm64.exe)
+- **Linux (.deb):** [x64](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-linux-amd64.deb) · [ARM64](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-linux-arm64.deb)
+- **Linux (.rpm):** [x64](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-linux-x86_64.rpm) · [ARM64](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-linux-aarch64.rpm)
+- **Linux (AppImage):** [x64](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-linux-x86_64.AppImage) · [ARM64](https://RedCode.ai/update/api/latest/desktop/RedCode/RedCode-desktop-linux-arm64.AppImage)
+
+
+## Web
+
+Відкрийте вебінтерфейс RedCode командою `RedCode pair`.
+
+```bash
+$ RedCode pair
+
+  Open a link to connect. Links work once and expire in 5 minutes.
+
+  http://127.0.0.1:49374/auth/connect/...
+```
+
+## Docker
+
+Образи Docker мають теги з номерами версій, наприклад `ghcr.io/anomalyco/RedCode:2.0.0`. Як запустити
+сервер у контейнері, дивіться в розділі [Docker](/cli/web#docker).
+
+---
+
+## Підключення
+
+RedCode має вбудовану підтримку багатьох провайдерів LLM. Ви можете підключитися до них
+безпосередньо [у TUI](/cli/providers) за допомогою `/connect`.
+
+Дивіться [Провайдери](/providers), щоб налаштувати власних провайдерів.
+
+Якщо вам потрібен простий доступ до найкращих моделей для кодування, спробуйте
+[RedCode Console](/console).
+
+Також можна спробувати [RedCode Go](/console/go) — підписку за $10 на місяць,
+яка відкриває доступ до найкращих моделей для кодування.
+
+---
+
+## Налаштування
+
+Налаштуйте RedCode під себе: відредагуйте [RedCode config](/config), [завантажте плагіни](/plugins), [підключіть MCP-сервери](/mcp-servers)
+або [створіть команди](/commands). Про теми та комбінації клавіш термінального інтерфейсу читайте в розділі [Налаштування CLI](/cli/config).
+
+---
+
+## Навчання
+
+Якщо вам цікавий докладний курс з RedCode, Boot.dev у співпраці з нашою командою створив чудовий курс [AI Coding with
+RedCode](https://www.boot.dev/courses/learn-ai-coding). Усі матеріали курсу можна безкоштовно читати й дивитися, хоча
+деякі інтерактивні функції можуть бути платними.

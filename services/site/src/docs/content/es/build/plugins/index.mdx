@@ -1,0 +1,120 @@
+---
+title: "Crear plugins"
+description: "Crea un plugin de RedCode: un paquete con una parte de servidor, una parte de TUI, una parte de GUI o cualquier combinación."
+---
+
+Los plugins modifican el comportamiento de RedCode y agregan funciones nuevas. Un plugin es un paquete con una parte de servidor, una parte de TUI, una parte de GUI
+o cualquier combinación.
+
+```ts title=".RedCode/plugins/example/index.ts"
+import { Plugin } from "@RedCode/plugin"
+
+export default Plugin.define({
+  id: "example",
+  async setup(ctx) {
+    await ctx.storage.set("loaded", true)
+  },
+})
+```
+
+Si migras un plugin de RedCode 1 existente, sigue la [guía de migración de plugins de V1](/build/plugins/migrate-v1).
+
+## Partes
+
+El paquete exporta cada parte por separado. Los SDK de todas las partes proceden de una sola dependencia, `@RedCode/plugin`.
+
+```json title="package.json"
+{
+  "name": "RedCode-acme-plugin",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tui": "./src/tui.tsx",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./rpc": "./src/rpc.ts"
+  },
+  "files": ["src", "dist"],
+  "dependencies": {
+    "@RedCode/plugin": "latest"
+  }
+}
+```
+
+- **Servidor** (`.` o `./server`) se ejecuta en el servidor de RedCode con `@RedCode/plugin`. Agrega herramientas, hooks,
+  integraciones, comandos y agentes. Consulta [Servidor](/build/plugins/server) o [Plugins de Effect](/build/plugins/effect)
+  para la API de Effect.
+- **TUI** (`./tui`) se ejecuta en la interfaz de terminal con `@RedCode/plugin/tui`. Consulta [TUI](/build/plugins/cli).
+- **GUI** (`./gui-experimental`) ejecuta su `setup` en cada ventana de RedCode Desktop y su `main` en el proceso principal de la
+  aplicación de escritorio, con `@RedCode/plugin/gui`. Consulta [GUI](/build/plugins/gui).
+- **RPC** (`./rpc`) es un contrato tipado que implementa la parte de servidor y que las demás partes y los clientes usan para hacer llamadas. Consulta
+  [RPC](/build/plugins/rpc).
+
+El `id` del plugin viene del `Plugin.define` de su parte de servidor. Un paquete con una parte de GUI y sin parte de servidor toma su
+nombre de paquete (o el nombre de un directorio local) como `id`. Una parte de TUI declara su propio `id`; una parte de GUI no declara ninguno y
+toma el del plugin.
+
+## Carga
+
+Los plugins de `.RedCode/plugins/` se cargan automáticamente, como el ejemplo local anterior. Para cargar paquetes publicados o
+directorios de plugins de otras ubicaciones, agrégalos a `plugins` en `RedCode.json(c)`:
+
+```jsonc title="RedCode.jsonc"
+{
+  "$schema": "https://RedCode.ai/config.json",
+  "plugins": [
+    "RedCode-acme-plugin",
+    "RedCode-acme-plugin@1.2.0",
+    "@acme/RedCode-plugin",
+    "./plugins/local",
+    "../shared/plugin",
+    "/absolute/path/plugin",
+    "file:///home/me/plugins/local",
+    {
+      "package": "@acme/RedCode-plugin",
+      "options": {
+        "agent": "reviewer",
+        "strict": true,
+      },
+    },
+  ],
+}
+```
+
+- Una entrada carga todas las partes. La TUI carga las partes de TUI de los plugins que carga su servidor, y RedCode Desktop carga
+  las partes de GUI de los plugins de tu `RedCode.json(c)` global.
+- Si el paquete solo contiene código de TUI, configúralo en [`cli.json`](/cli/plugins).
+- Si el directorio de un plugin local tiene un `package.json` con `name` y `exports`, RedCode carga sus partes como las de un paquete publicado.
+  Si no, usa los archivos de la raíz del directorio: `server` (o, si no existe, `index`), `tui` y `rpc` con extensión `.ts`,
+  `.tsx` o `.js`, y `gui-experimental.cjs` (o `.js`).
+- Consulta [Configurar plugins](/plugins) para más opciones de carga y configuración.
+
+## Publicar
+
+Un plugin publicado es un paquete npm con el `package.json` anterior. Sus partes usan las mismas exportaciones predeterminadas que un plugin local.
+
+```bash
+npm publish
+```
+
+- Exporta `./rpc` cuando otros plugins y clientes deban importar tu [contrato RPC](/build/plugins/rpc) sin cargar
+  tu implementación.
+- Compila el bundle de GUI antes de publicar e inclúyelo mediante `files`. Consulta
+  [Compilar el bundle](/build/plugins/gui#build-the-bundle).
+- Usa versiones compatibles con la versión de RedCode a la que apuntas y prueba el paquete instalado, no solo una
+  copia enlazada al espacio de trabajo. Publica una actualización compatible del plugin cuando adoptes un contrato de API más nuevo.
+
+<CardGroup cols={2}>
+  <Card title="Server" href="/build/plugins/server">
+    Agrega herramientas, hooks, integraciones, comandos y agentes en el servidor de RedCode.
+  </Card>
+  <Card title="TUI" href="/build/plugins/cli">
+    Agrega comandos, rutas, slots y renderizadores de Markdown a la interfaz de terminal.
+  </Card>
+  <Card title="GUI" href="/build/plugins/gui">
+    Agrega paneles, comandos, páginas de ajustes e integraciones nativas a RedCode Desktop.
+  </Card>
+  <Card title="RPC" href="/build/plugins/rpc">
+    Expón métodos y eventos tipados desde la parte de servidor a las demás partes y a los clientes.
+  </Card>
+</CardGroup>

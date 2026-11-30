@@ -1,0 +1,62 @@
+---
+title: "CLI-plugins"
+description: "Indlæs TUI-plugins fra din RedCode-konfiguration i CLI'en, og tilføj plugins, der kun gælder CLI'en, samt deres indstillinger i cli.json."
+---
+
+CLI'en indlæser automatisk plugins, der er konfigureret i `RedCode.json(c)` og stiller en TUI-komponent til rådighed. Se
+[Sådan bygger du plugins](/build/plugins) for en vejledning. Du behøver ikke tilføje den samme pakke til `cli.json`. CLI'en
+henter listen over aktive plugins fra den tilsluttede RedCode-server, så det virker også, når serveren er ekstern.
+
+Brug `cli.json` til plugins, der kun gælder CLI'en. De kører lokalt i terminalen og forbliver aktive, når CLI'en forbinder
+til en ekstern server:
+
+```json title="cli.json"
+{
+  "plugins": [
+    "RedCode.example",
+    "RedCode.example@1.0.0",
+    "@example/RedCode-tui",
+    "@example/RedCode-tui@1.0.0",
+    "./plugins/status",
+    "../plugins/status",
+    "/home/user/plugins/status",
+    "file:///home/user/plugins/status"
+  ]
+}
+```
+
+Posterne behandles i rækkefølge. Sæt `-` foran et ID eller et wildcard for at deaktivere matchende plugins:
+
+```json title="cli.json"
+{
+  "plugins": ["*", "-RedCode.notifications", "-team.*"]
+}
+```
+
+Angiv pluginindstillinger med objektformen:
+
+```json title="cli.json"
+{
+  "plugins": [
+    {
+      "package": "@example/RedCode-tui",
+      "options": {
+        "compact": true
+      }
+    }
+  ]
+}
+```
+
+RedCode finder også plugins i den globale konfigurationsmappe og i projektets `.RedCode`-mapper. Hvert plugin bruger
+samme struktur som en publiceret pakke, med server- og TUI-entrypoints samlet.
+
+```text title="Stier, hvor plugins findes"
+<global-config>/plugins/status/index.ts
+<global-config>/plugins/status/tui.ts
+<project>/.RedCode/plugins/status/index.ts
+<project>/.RedCode/plugins/status/tui.ts
+```
+
+De plugins, RedCode finder, kan importere `@RedCode/plugin/tui` direkte; RedCode finder pakken, når plugin'et kører. Se
+[Byg TUI-plugins](/build/plugins/cli) for eksempler.

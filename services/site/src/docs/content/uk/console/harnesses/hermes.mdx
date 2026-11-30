@@ -1,0 +1,65 @@
+---
+title: "Hermes"
+description: "Використовуйте моделі Console і Go з Hermes Agent."
+---
+
+[Hermes Agent](https://hermes-agent.nousresearch.com) має вбудованих провайдерів RedCode для оплати за використання і для
+Go. Він вибирає відповідний API для кожної платної моделі або моделі Go. Моделі тарифу Free для чату доступні лише в
+RedCode: запити до них із Hermes повертають HTTP `403`.
+
+<Callout>
+  [Console CLI](/console/harnesses#console-cli) налаштовує Hermes однією командою, включно з політиками, MCP-серверами,
+  навичками та інструкціями робочого простору. Виконайте `npx @RedCode/console setup hermes`. Кроки нижче показують
+  ручне налаштування.
+</Callout>
+
+| Провайдер      | Тариф         | Змінна ключа           |
+| -------------- | ------------- | ---------------------- |
+| `RedCode-zen` | Оплата за використання | `REDCODE_ZEN_API_KEY` |
+| `RedCode-go`  | Go            | `REDCODE_GO_API_KEY`  |
+
+## Налаштування
+
+Запустіть налаштування моделі й виберіть **RedCode Zen** для оплати за використання або **RedCode Go** для роботи за підпискою Go.
+
+```bash
+hermes model
+```
+
+Вставте [особистий API-ключ](/console/harnesses#get-an-api-key), а потім виберіть модель. Hermes зберігає ключ у
+`~/.hermes/.env`, а вибір — у `~/.hermes/config.yaml`.
+
+```yaml title="~/.hermes/config.yaml"
+model:
+  provider: RedCode-go
+  default: kimi-k3
+```
+
+<Callout>Go вимагає ID сесії в кожному запиті. Hermes v0.21.6 і новіші надсилають його автоматично.</Callout>
+
+## Моделі
+
+Використовуйте ID моделей з таблиці [Console](/console/models#endpoints) або [Go](/console/go#endpoints) без префікса.
+Перемикайте моделі в сесії за допомогою `/model` або виберіть одну для одного запуску.
+
+```bash
+hermes chat --provider RedCode-zen --model claude-sonnet-5-5
+```
+
+## Console MCP
+
+Додайте сервер [Console MCP](/console/harnesses#console-mcp) з OAuth, а потім увійдіть через браузер.
+
+```bash
+hermes mcp add RedCode-console --url https://RedCode.ai/console/mcp --auth oauth
+hermes mcp login RedCode-console
+```
+
+Або додайте його в `~/.hermes/config.yaml` і виконайте `/reload-mcp` у сесії.
+
+```yaml title="~/.hermes/config.yaml"
+mcp_servers:
+  RedCode-console:
+    url: https://RedCode.ai/console/mcp
+    auth: oauth
+```

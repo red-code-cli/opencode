@@ -1,0 +1,171 @@
+---
+title: "Eklentiler"
+description: "npm paketlerini veya yerel eklenti dizinlerini RedCode.json içinde RedCode'a ekleyin ve eklentileri kimlik ya da joker karakterle etkinleştirin veya devre dışı bırakın."
+---
+
+Yayımlanmış, sürümü belirtilmiş veya namespace altında yayımlanmış paketleri ya da yerel eklenti dizinlerini `RedCode.json(c)` dosyasına ekleyin.
+
+## Yapılandırma
+
+```jsonc title="RedCode.jsonc"
+{
+  "$schema": "https://RedCode.ai/config.json",
+  "plugins": [
+    "RedCode-acme-plugin",
+    "RedCode-acme-plugin@1.2.0",
+    "@acme/RedCode-plugin",
+    "./plugins/local",
+    "../shared/plugin",
+    "/absolute/path/plugin",
+    "file:///home/me/plugins/local",
+    {
+      "package": "@acme/RedCode-plugin",
+      "options": {
+        "agent": "reviewer",
+        "strict": true,
+      },
+    },
+  ],
+}
+```
+
+Göreli yollar girdiyi içeren yapılandırma dosyasından çözümlenir.
+
+Yapılandırılmış yerel yollar dizin olmalıdır. Tek bir dosyaya işaret eden yol atlanır. RedCode'un bir dizindeki her
+parçayı nasıl bulduğu için [Yükleme](/build/plugins#load) bölümüne bakın.
+
+Geçerli yapılandırma dosyalarındaki eklenti dizileri birbirinin yerine geçmek yerine en düşükten en yüksek önceliğe
+uygulanır.
+
+```text
+~/.config/RedCode/RedCode.jsonc
+./RedCode.jsonc
+./.RedCode/RedCode.jsonc
+```
+
+## Keşif
+
+RedCode ayrıca keşfedilen her `.RedCode/plugins/` dizininden doğrudan `.ts` ve `.js` dosyalarını ve hemen altındaki
+eklenti paketi dizinlerini yükler.
+
+```text
+.RedCode/
+└── plugins/
+    ├── concise.ts
+    ├── reviewer.js
+    └── acme-package/
+```
+
+Genel eklentiler RedCode yapılandırma dizini altında aynı keşif düzenini kullanır.
+
+```text
+~/.config/RedCode/plugins/
+```
+
+Proje kökündeki `RedCode.json(c)` yanındaki bir `plugins/` dizini otomatik olarak keşfedilmez; eklenti dizinlerini açıkça
+yapılandırın veya dizini `.RedCode/` altına taşıyın.
+
+```jsonc title="RedCode.jsonc"
+{
+  "plugins": ["./plugins/local"]
+}
+```
+
+## Denetim
+
+Eklenti girdileri sırayla işlenir. Devre dışı bırakmak için bir kimliğin veya joker karakterin başına `-` ekleyin, her
+eklenti için `*` ve bir kimlik önekiyle eşleştirmek için `.*` kullanın. Sonraki bir kimlik bir eklentiyi yeniden etkinleştirir.
+
+```jsonc title="RedCode.jsonc"
+{
+  "plugins": ["*", "-RedCode.provider.*", "RedCode.provider.openai", "-acme.reviewer"]
+}
+```
+
+Yeni fork'lara eklenen bildirimi devre dışı bırakmak için `plugins` içine `"-RedCode.fork-notice"` ekleyin.
+
+İki yerleşik eklenti, bir deponun [politika](/policies) yaptırımını kapatamaması için kaldırma işlemlerini yok sayar:
+`RedCode.config.policy` ve kuruluş politikasını ileten Console bağlantısı `RedCode.provider.RedCode`.
+
+## Yönetim
+
+Genel paket eklentilerini CLI ile kurun, listeleyin, denetleyin, güncelleyin veya kaldırın.
+
+```sh
+RedCode plugin add RedCode-acme-plugin@1.2.0
+RedCode plugin list
+RedCode plugin list --builtin
+RedCode plugin check
+RedCode plugin update
+RedCode plugin update RedCode-acme-plugin
+RedCode plugin remove RedCode-acme-plugin@1.2.0
+```
+
+`plugin check` sunucu, yalnızca GUI ve yalnızca TUI paket eklentilerini güncellemeler için denetler. `plugin update` eski
+kalmış her paketi günceller; yalnızca o paketi denetlemek veya güncellemek için yapılandırılmış bir paket hedefi iletin.
+Yerel eklentiler ve tam paket revizyonları atlanır.
+
+Bir paket, neyi izleyeceğini belirttiğinde kendini günceller: `name@latest`, `name@^1.2.0`, `name@~1.2.0`, `name@1.x` veya
+`name@>=1.2.0 <2` gibi bir sürüm aralığı, `github:acme/plugin#main` gibi bir Git dalı ya da bir Git `semver:` aralığı.
+RedCode bunu başlangıçta ve her 24 saatte bir denetler, daha yeni bir sürüm kurar ve yeniden yükler. Bir aralık yalnızca
+içindeki sürümlere geçer. Yeni sürüm yüklenemezse önceki sürüm çalışmaya devam eder ve kurulu kalır.
+
+Sürüm belirtilmeden yalnızca paket adı (`name`) veya depo (`github:acme/plugin`) verilirse kurulan sürüm değişmez.
+`name@next` gibi diğer npm etiketleri ve Git etiketleri için de aynı kural geçerlidir. `plugin check` yine de güncellemelerini bildirir ve `plugin update` onları kurar. Tam sürümler ve
+commit hash'leri sabitlenmiştir.
+
+Paket kurulumu sürüm, etiket veya aralık içeren npm adlarını ve npm uyumlu Git paket belirtimlerini kabul eder. Git
+depoları barındırılan kısayolları, HTTPS veya SSH'yi kullanabilir; mevcut Git kimlik bilgilerinizle erişilebilen özel
+depolar dahil.
+
+```sh
+RedCode plugin add @acme/RedCode-plugin@latest
+RedCode plugin add github:acme/RedCode-plugin
+RedCode plugin add git+ssh://git@github.com/acme/RedCode-plugin.git#main
+RedCode plugin add 'github:acme/plugins#main::path:packages/RedCode-plugin'
+```
+
+Dallar, etiketler, tam commit hash'leri ve npm'in `::path:` depo alt dizini seçicileri desteklenir. Yerel yolları doğrudan
+yapılandırın; `plugin add` tarball ve npm takma ad hedeflerini kabul etmez.
+
+## Yeniden yükleme
+
+İzlenen yapılandırma dizinlerindeki değişiklikler otomatik olarak yeniden yüklenir. Sunucu başlangıcı önbelleğe alınmış
+paket eklentilerini hemen yükler, eksik paketleri arka planda kurar ve sabitlenmemiş npm ve Git eklentilerini güncellemeler
+için denetler. Tam npm sürümleri ve tam Git commit hash'leri sabit kalır. İzlenmeyen yerel bağımlılıklardaki değişiklikler
+yine de RedCode'un yeniden başlatılmasını gerektirebilir.
+
+```sh
+touch .RedCode/plugins/concise/index.ts
+RedCode service restart
+```
+
+## Desktop
+
+`./gui-experimental` dışa aktaran bir eklenti RedCode Desktop'a paneller, komutlar veya ayarlar da ekler. Uygulama
+eklentileri kendi çalıştırdığı sunucudan yükler; bu nedenle eklentiyi her pencerede kullanmak için genel `RedCode.json(c)`
+dosyanızda yapılandırın.
+
+```jsonc title="~/.config/RedCode/RedCode.jsonc"
+{
+  "plugins": ["RedCode-acme-plugin"],
+}
+```
+
+**Settings > Extensions > Plugins** listesi, uygulamanın kendi sunucusu seçildiğinde eklentileri gösterir. Bir eklentinin
+anahtarı yalnızca masaüstü arayüzünü kapatır ve bir hata sonrasında **Reload** onu yeniden yükler. Eklentinin tamamını
+kapatmak için `plugins` içine `-` ve kimliğini ekleyin, örneğin `"-acme"`.
+
+## Terminal
+
+Yalnızca TUI eklentileri ayrıca yapılandırılır ve uzak bir sunucuya bağlanıldığında etkin kalır.
+
+```json title="cli.json"
+{
+  "plugins": ["RedCode-acme-cli"]
+}
+```
+
+<Card title="Build a plugin" href="/build/plugins">
+  Araçlar, kancalar, entegrasyonlar, komutlar, agent'lar ve diğer davranışları ekleyen eklentiler oluşturun.
+</Card>

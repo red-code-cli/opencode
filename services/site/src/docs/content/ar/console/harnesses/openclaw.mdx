@@ -1,0 +1,89 @@
+---
+title: "OpenClaw"
+description: "استخدم نماذج Console وGo من OpenClaw."
+---
+
+يتضمّن [OpenClaw](https://openclaw.ai) مزوّدي RedCode للدفع حسب الاستخدام ولاشتراك Go. ويختار API المناسبة لكل
+نموذج مدفوع أو نموذج Go ويرسل معرّف جلسة مع كل طلب Go. وتتطلّب نماذج المحادثة المجانية استخدام RedCode،
+وتُرفض طلباتها من OpenClaw برمز HTTP `403`.
+
+<Callout>
+يتيح لك [Console CLI](/console/harnesses#console-cli) إعداد OpenClaw بأمر واحد، بما يشمل سياسات مساحة العمل
+  وخوادم MCP والمهارات والتعليمات. شغّل `npx @RedCode/console setup openclaw`، ثم `openclaw gateway
+  restart`. والخطوات أدناه تعدّه يدويًا.
+</Callout>
+
+| المزوّد        | الخطة          | بادئة النموذج      |
+| ------------- | ------------- | ----------------- |
+| `RedCode`    | الدفع حسب الاستخدام | `RedCode/...`    |
+| `RedCode-go` | Go            | `RedCode-go/...` |
+
+يأتي مزوّد Go مع OpenClaw. أما مزوّد الدفع حسب الاستخدام فهو ملحق؛ فثبّته إذا لم يعرضه `openclaw models list`.
+
+```bash
+openclaw plugins install @openclaw/RedCode-provider
+```
+
+## تسجيل الدخول
+
+سجّل الدخول من المتصفح بدلًا من لصق مفتاح. يتطلّب هذا الخيار OpenClaw 2026.11.7 أو إصدارًا أحدث.
+
+```bash
+openclaw models auth login --provider RedCode-go --method oauth
+```
+
+افتح الرابط الذي يطبعه OpenClaw، وأكّد الرمز في Console، واختر مساحة عمل لديها اشتراك [Go](/console/go).
+ويحفظ OpenClaw تسجيل الدخول ويجدده بنفسه.
+
+ويسجّل كل مزوّد الدخول على حدة. فسجّل الدخول إلى `RedCode` أيضًا لنماذج الدفع حسب الاستخدام.
+
+```bash
+openclaw models auth login --provider RedCode --method oauth
+```
+
+ويمكنك أيضًا اختيار **RedCode Go (browser sign-in)** أثناء `openclaw onboard`، أو بـ `/login` في المحادثة، أو من
+**Settings › Models › Add account**.
+
+## استخدام مفتاح API
+
+يقرأ المزوّدان المفتاح نفسه من `REDCODE_API_KEY`. أنشئ [مفتاح API شخصي](/console/harnesses#get-an-api-key)
+ومرّره إلى الإعداد الأولي.
+
+```bash
+openclaw onboard --RedCode-go-api-key "$REDCODE_API_KEY"
+```
+
+أو اضبطه في `~/.openclaw/openclaw.json`.
+
+```json5 title="~/.openclaw/openclaw.json"
+{
+  env: { vars: { REDCODE_API_KEY: "oc_sk_..." } },
+  agents: { defaults: { model: { primary: "RedCode-go/kimi-k3" } } },
+}
+```
+
+حتى إذا كان المفتاح يخصّ مساحة عمل غير مشتركة في Go، فستظهر نماذج Go في القائمة، لكن طلباتها ستفشل إلى أن تشترك مساحة العمل.
+
+## النماذج
+
+اختر نموذجًا بصيغة `<provider>/<model-id>`، باستخدام المعرّفات من جدول [Console](/console/models#endpoints) أو
+[Go](/console/go#endpoints). ويقرأ OpenClaw قائمة النماذج من Console، فتظهر النماذج الجديدة دون تحديث.
+
+```bash
+openclaw models list --provider RedCode-go
+```
+
+واضبط النموذج الافتراضي لوكلائك.
+
+```bash
+openclaw config set agents.defaults.model.primary "RedCode-go/kimi-k3"
+```
+
+## Console MCP
+
+أضف خادم [Console MCP](/console/harnesses#console-mcp) مع OAuth، ثم سجّل الدخول من المتصفح بينما تعمل البوابة.
+
+```bash
+openclaw mcp set RedCode-console '{"url":"https://RedCode.ai/console/mcp","transport":"streamable-http","auth":"oauth"}'
+openclaw mcp login RedCode-console
+```

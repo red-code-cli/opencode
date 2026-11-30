@@ -1,0 +1,102 @@
+---
+title: "Cloudflare"
+description: "RedCode'u nesnenin SQLite depolamasıyla desteklenen @RedCode/sdk/workerd ile bir Cloudflare Durable Object içinde çalıştırın."
+---
+
+Cloudflare Durable Object içinde `@RedCode/sdk/workerd` kullanın. Bu profil nesnenin SQLite depolamasını kullanır,
+tahliye kurtarması için kalıcı olayları saklar ve kullanılamayan yerel dosya sistemi ve süreç hizmetlerinin yerini alır.
+
+```sh
+bun add @RedCode/sdk
+```
+
+Her istek için yeni bir gömülü sunucu oluşturmak yerine Durable Object örneğinin ömrü boyunca aynı sunucuyu kullanın.
+
+```ts
+import { RedCodeWorkerd } from "@RedCode/sdk/workerd"
+import myPlugin from "./my-plugin"
+
+export class RedCodeDO {
+  private readonly RedCode: Promise<RedCodeWorkerd.Interface>
+
+  constructor(state: DurableObjectState) {
+    this.RedCode = state.blockConcurrencyWhile(() =>
+      RedCodeWorkerd.create({
+        storage: state.storage,
+        config: { default_agent: "build" },
+        plugins: [myPlugin],
+      }),
+    )
+  }
+
+  async fetch() {
+    const RedCode = await this.RedCode
+    return Response.json(await RedCode.server.info())
+  }
+}
+```
+
+`blockConcurrencyWhile`, gömülü sunucu hazır olana kadar Durable Object olaylarının işlenmesini engeller. Başlatma başarısız olursa nesneyi sıfırlar. Saklanan Promise sayesinde istek işleyicileri, başlatma tamamlandıktan sonra aynı sunucuya doğrudan erişir.
+
+```ts
+constructor(state: DurableObjectState) {
+  this.RedCode = state.blockConcurrencyWhile(() =>
+    RedCodeWorkerd.create({ storage: state.storage }),
+  )
+}
+```
+
+Wrangler, RedCode'un Workerd'de güvenli uygulamalarını `workerd` paket koşulu üzerinden seçer. Cloudflare bir Durable
+Object'i temizlik çalıştırmadan tahliye edebilir; bu nedenle doğruluk `close()` çağrılmasına bağlı değildir.
+
+```jsonc title="wrangler.jsonc"
+{
+  "compatibility_flags": ["nodejs_compat"]
+}
+```
+
+## Giden istekleri yönlendirme
+
+RedCode'un giden HTTP isteklerini (RedCode Console yapılandırması, model istekleri, web getirme ve arama, well-known
+yapılandırma ve uzak MCP sunucuları) Service Binding gibi özel bir işleyici üzerinden yönlendirmek için `fetch` iletin.
+Code Mode'daki agent kodu `globalThis.fetch` kullanmaya devam eder.
+
+```ts
+RedCodeWorkerd.create({
+  storage: state.storage,
+  fetch: (input, init) => {
+    const request = new Request(input, init)
+    return new URL(request.url).hostname === "console.example.com" ? env.CONSOLE.fetch(request) : fetch(request)
+  },
+})
+```
+
+## Özelleştirme
+
+RedCode örneğinizi Worker'ınızla paketlenen eklentileri kaydederek özelleştirin. Agent'ları, modelleri, araçları ve diğer
+davranışları özelleştirmek için eklentileri `RedCodeWorkerd.create()` istemcisine iletin:
+
+```ts
+import { Plugin } from "@RedCode/plugin"
+import { RedCodeWorkerd } from "@RedCode/sdk/workerd"
+
+const plugin = Plugin.define({
+  id: "customize-agent",
+  async setup(ctx) {
+    await ctx.agent.transform((agents) => {
+      agents.update("build", (agent) => {
+        agent.description = "Builds features and fixes bugs for our team"
+      })
+    })
+  },
+})
+
+await RedCodeWorkerd.create({
+  storage: state.storage,
+  config: { default_agent: "build" },
+  plugins: [plugin],
+})
+```
+
+Eklenti kancaları, dönüşümler, araçlar ve eksiksiz eklenti bağlamı için
+[eklentiler belgelerinin tamamına](/build/plugins/server) bakın.

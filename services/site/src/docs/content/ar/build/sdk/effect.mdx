@@ -1,0 +1,102 @@
+---
+title: "Effect SDK"
+description: "استضف RedCode في برنامج Effect بـ@RedCode/sdk/effect، وهو SDK المضمّن الأصلي في Effect."
+---
+
+`@RedCode/sdk/effect` هو SDK أصليّ في Effect لتضمين RedCode. تعيد عملياته Effects وStreams محدّدة الأنواع. وعند إغلاق
+النطاق (Scope) الذي يملك المضيف، يتحرّر الموجّه وخدمات Location ووحدات التنفيذ الخفيفة (fibers) وتسجيلات الملحقات.
+
+```sh
+bun add @RedCode/sdk effect@4.0.1
+```
+
+## إنشاء مضيف
+
+أنشئ المضيف داخل `Effect.scoped`، ثم استخدم مجموعات API المولّدة أو الاسم المستعار `sessions`.
+
+```ts
+import { AbsolutePath, Location, RedCode } from "@RedCode/sdk/effect"
+import { Effect } from "effect"
+
+const program = Effect.scoped(
+  Effect.gen(function* () {
+    const RedCode = yield* RedCode.create()
+    const session = yield* RedCode.sessions.create({
+      location: Location.Ref.make({ directory: AbsolutePath.make("/workspace") }),
+    })
+    yield* RedCode.sessions.prompt({
+      sessionID: session.id,
+      text: "Review the current changes",
+    })
+    return session
+  }),
+)
+
+const session = await Effect.runPromise(program)
+```
+
+ويستخدم المضيف المضمّن قيم المخطط نفسها والأخطاء المعلنة وخيارات الطلب وStreams التي يستخدمها
+`@RedCode/client/effect`.
+
+```ts
+const info = yield* RedCode.server.info()
+const sessions = yield* RedCode.sessions.list()
+```
+
+## بثّ الأحداث
+
+تعيد نقاط نهاية البثّ قيم `Stream` في Effect. لتشغيل مستهلكي البثّ في الخلفية، شغّلهم بالتوازي داخل Scope
+المضيف.
+
+```ts
+import { Effect, Stream } from "effect"
+
+yield* RedCode.events.subscribe().pipe(
+  Stream.runForEach((event) => Effect.logInfo("RedCode event", { type: event.type })),
+  Effect.forkScoped,
+)
+```
+
+## التخصيص
+
+خصّص نسخة RedCode بتسجيل ملحقات Effect. واستخدم المضيف
+المضمّن لتخصيص الوكلاء والنماذج والأدوات وغيرها من السلوك:
+
+```ts
+import { Plugin } from "@RedCode/plugin/effect"
+import { Effect } from "effect"
+
+const plugin = Plugin.define({
+  id: "customize-agent",
+  effect: (ctx) =>
+    Effect.gen(function* () {
+      const agent = ctx.agent
+      yield* agent.transform((agents) => {
+        agents.update("build", (agent) => {
+          agent.description = "Builds features and fixes bugs for our team"
+        })
+      })
+    }),
+})
+
+yield* RedCode.plugin(plugin)
+```
+
+راجع [وثائق ملحقات Effect الكاملة](/build/plugins/effect) لخطافات الملحقات
+وتحويلاتها وأدواتها وسياق الملحق الكامل.
+
+## الطبقة
+
+استخدم `RedCode.layer()` عندما ينبغي أن يكون المضيف المضمّن خدمة تطبيق.
+
+```ts
+import { RedCode } from "@RedCode/sdk/effect"
+import { Effect } from "effect"
+
+const program = Effect.gen(function* () {
+  const RedCode = yield* RedCode.Service
+  return yield* RedCode.server.info()
+})
+
+const health = await Effect.runPromise(program.pipe(Effect.provide(RedCode.layer())))
+```

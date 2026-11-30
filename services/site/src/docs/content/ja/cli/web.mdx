@@ -1,0 +1,150 @@
+---
+title: "Web"
+description: "RedCode をブラウザで実行します。"
+---
+
+RedCode の Web UI は、TUI と同じサーバーで動作します。デフォルトで利用でき、パスワードで保護されています。
+
+## アクセス
+
+```bash
+$ RedCode pair
+
+  Open a link to connect. Links work once and expire in 5 minutes.
+
+  http://127.0.0.1:49374/auth/connect/...
+
+  █▀▀▀▀▀█ ...
+```
+
+ブラウザでリンクを開くと、セッション Cookie でサインインして Web UI が読み込まれます。RedCode アプリで QR コードをスキャンするか、サーバーアドレスの欄にリンクを貼り付けると、同じようにアプリが接続されます。セッションは 30 日間続きます。サーバーのパスワードを変更すると、すべてのセッションがサインアウトされます。
+
+### SSH 経由
+
+サーバーが localhost でのみ待ち受けている場合は、お使いのマシンからそのポートを転送し、出力されたリンクをローカルで開きます。
+
+```bash
+$ ssh -L 49374:127.0.0.1:49374 my-server
+```
+
+デフォルトでは、サーバーは localhost でのみ待ち受けます。ポートはプラットフォームによって異なります。
+
+| プラットフォーム      | デフォルトのポート |
+| --------------------- | ------------------ |
+| macOS、Linux、WSL     | 49374              |
+| Windows               | 28894              |
+
+Windows は 49152 以降のポートを予約しており、WSL のミラーネットワーキングはさらにその下の範囲を予約します。現在のアドレスは `RedCode service status` で出力できます。
+
+```bash
+$ RedCode service status
+http://127.0.0.1:49374
+```
+
+この設定は `RedCode service` コマンドで変更できます。
+
+### リモートアクセス
+
+どこからでも接続するには、[OpenTunnel](https://github.com/anomalyco/opentunnel) のリモートアドレス経由でペアリングします。
+
+```bash
+$ RedCode pair --remote
+```
+
+初めてリモートアクセスを有効にするときは、実行前に確認を求めます。
+
+```text
+▲  This will expose your RedCode server to the internet.
+│  Traffic is end-to-end encrypted, and access requires your server password.
+│  To pair locally instead, run `RedCode pair` without the --remote flag.
+│
+◆  Expose your server to the internet?
+│  ● Yes / ○ No
+```
+
+対話的なターミナルがない場合、`--yes` を渡して承諾しない限りコマンドは失敗します。一度承諾すると、以降の実行ではプロンプトがスキップされます。`RedCode service set remote false` でリモートアクセスをオフにした後でも同様です。
+
+## 設定
+
+任意のオプションは `RedCode service set` で設定します。
+
+```bash
+# Listen on every network interface
+$ RedCode service set hostname 0.0.0.0
+
+# Use a fixed port instead of the channel default
+$ RedCode service set port 49374
+
+# Replace the generated password
+$ RedCode service set password "a-long-secret"
+
+# Allow a web client served from another origin
+$ RedCode service set cors https://app.example.com,https://other.example.com
+
+# Pass an environment variable to the server process
+$ RedCode service set env REDCODE_LOG_LEVEL DEBUG
+```
+
+設定を変更するとバックグラウンドサーバーが停止します。新しい設定を適用するには再度起動します。
+
+```bash
+$ RedCode service start
+```
+
+## スタンドアロン
+
+`RedCode serve` は、共有のバックグラウンドサービスではなく、同じサーバーをフォアグラウンドで実行します。
+
+```bash
+$ RedCode serve --hostname 0.0.0.0 --port 4096
+server listening on http://0.0.0.0:4096
+server password <password>
+```
+
+次のような場合に使用します。
+
+- 共有ホスト、常時稼働するホスト、またはリモートホストで RedCode を実行し、`RedCode --server <url>` でクライアントを接続する。
+- 単一のプロセスでホスト名、ポート、CORS のオリジンを制御する。
+- systemd や Docker の管理下など、フォアグラウンドプロセスを前提とする環境で実行する。
+- 共有のバックグラウンドサービスの代わりに専用のサーバーを維持する。
+
+`--server` でクライアントを接続します。
+
+```bash
+$ RedCode --server http://127.0.0.1:4096
+```
+
+### 認証
+
+生成されたパスワードの代わりに固定のパスワードを使うには、`REDCODE_PASSWORD` を設定します。同じ変数で `RedCode --server` にパスワードを渡せます。
+
+```bash
+$ REDCODE_PASSWORD="a-long-secret" RedCode serve --port 4096
+$ REDCODE_PASSWORD="a-long-secret" RedCode --server http://127.0.0.1:4096
+```
+
+他の HTTP クライアントは Basic 認証を使用します。ユーザー名は常に `RedCode` で、変更できるのはパスワードだけです。
+
+```bash
+$ curl -u RedCode:a-long-secret http://127.0.0.1:4096/api/info
+```
+
+`RedCode service set password` が適用されるのは、マネージドのバックグラウンドサービスだけです。`RedCode serve` は `REDCODE_PASSWORD` を読み取り、未設定の場合は起動のたびに新しいパスワードを生成します。
+
+### Docker
+
+リリースごとに、バージョンをタグに付けたイメージが `ghcr.io/anomalyco/RedCode` に公開されます。イメージのエントリーポイントは `RedCode` です。そのままでは TUI が起動するため、`serve` を渡します。デフォルトの `127.0.0.1` ではコンテナ内からしか接続できないので、`0.0.0.0` で待ち受けるようにします。
+
+```bash
+$ docker run -d --name RedCode -p 4096:4096 \
+    -e REDCODE_PASSWORD="a-long-secret" \
+    -e ANTHROPIC_API_KEY \
+    -v RedCode-data:/root/.local/share/RedCode \
+    -v RedCode-config:/root/.config/RedCode \
+    -v "$PWD":/workspace -w /workspace \
+    ghcr.io/anomalyco/RedCode:<version> serve --hostname 0.0.0.0 --port 4096
+```
+
+- 再起動後も同じパスワードを使えるよう、`REDCODE_PASSWORD` を設定します。
+- データディレクトリ `/root/.local/share/RedCode` をマウントします。セッションを保存するデータベースがここにあり、マウントしないとコンテナの削除時にセッションも失われます。グローバル設定を保持するには、設定ディレクトリ `/root/.config/RedCode` もマウントします。
+- `curl -u RedCode:a-long-secret http://127.0.0.1:4096/api/info` で、サーバーがリクエストに応答できる状態か確認します。

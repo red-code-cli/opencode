@@ -1,0 +1,97 @@
+---
+title: SDK Effect
+description: Hébergez RedCode dans un programme Effect avec @RedCode/sdk/effect, le SDK embarqué natif Effect.
+---
+
+`@RedCode/sdk/effect` est le SDK embarqué natif Effect. Les opérations renvoient des Effects et Streams typés, et la fermeture du Scope qui gère l’hôte libère le routeur, les services de Location, les fibres et les enregistrements de plugins.
+
+```sh
+bun add @RedCode/sdk effect@4.0.1
+```
+
+## Créer un hôte
+
+Créez l’hôte dans `Effect.scoped`, puis utilisez ses groupes d’API générés ou l’alias `sessions`.
+
+```ts
+import { AbsolutePath, Location, RedCode } from "@RedCode/sdk/effect"
+import { Effect } from "effect"
+
+const program = Effect.scoped(
+  Effect.gen(function* () {
+    const RedCode = yield* RedCode.create()
+    const session = yield* RedCode.sessions.create({
+      location: Location.Ref.make({ directory: AbsolutePath.make("/workspace") }),
+    })
+    yield* RedCode.sessions.prompt({
+      sessionID: session.id,
+      text: "Review the current changes",
+    })
+    return session
+  }),
+)
+
+const session = await Effect.runPromise(program)
+```
+
+L’hôte embarqué utilise les mêmes valeurs de schéma, erreurs déclarées, options de requête et Streams que `@RedCode/client/effect`.
+
+```ts
+const info = yield* RedCode.server.info()
+const sessions = yield* RedCode.sessions.list()
+```
+
+## Diffuser les événements
+
+Les endpoints de streaming renvoient des valeurs `Stream` d’Effect. Pour les exécuter en arrière-plan, lancez les consommateurs dans des fibres rattachées au Scope de l’hôte.
+
+```ts
+import { Effect, Stream } from "effect"
+
+yield* RedCode.events.subscribe().pipe(
+  Stream.runForEach((event) => Effect.logInfo("RedCode event", { type: event.type })),
+  Effect.forkScoped,
+)
+```
+
+## Personnalisation
+
+Personnalisez votre instance RedCode en enregistrant des plugins Effect. Utilisez l’hôte embarqué pour personnaliser les agents, modèles, outils et autres comportements :
+
+```ts
+import { Plugin } from "@RedCode/plugin/effect"
+import { Effect } from "effect"
+
+const plugin = Plugin.define({
+  id: "customize-agent",
+  effect: (ctx) =>
+    Effect.gen(function* () {
+      const agent = ctx.agent
+      yield* agent.transform((agents) => {
+        agents.update("build", (agent) => {
+          agent.description = "Builds features and fixes bugs for our team"
+        })
+      })
+    }),
+})
+
+yield* RedCode.plugin(plugin)
+```
+
+Consultez la [documentation complète des plugins Effect](/build/plugins/effect) pour les hooks, transforms, outils et le contexte complet des plugins.
+
+## Layer
+
+Utilisez `RedCode.layer()` lorsque l’hôte embarqué doit être un service d’application.
+
+```ts
+import { RedCode } from "@RedCode/sdk/effect"
+import { Effect } from "effect"
+
+const program = Effect.gen(function* () {
+  const RedCode = yield* RedCode.Service
+  return yield* RedCode.server.info()
+})
+
+const health = await Effect.runPromise(program.pipe(Effect.provide(RedCode.layer())))
+```

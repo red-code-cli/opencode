@@ -1,0 +1,89 @@
+---
+title: "SDK-oversigt"
+description: "Kør RedCode i din app med @RedCode/sdk, som stiller API'et til rådighed i hukommelsen uden at lytte efter HTTP-trafik."
+---
+
+`@RedCode/sdk` kører RedCode direkte i din app. I modsætning til [netværksklienten](/build/client) samler SDK'et RedCode-serveren og leder API-kald gennem dens HTTP-router i hukommelsen. Det lytter ikke efter HTTP-trafik, og der er ingen ekstra netværksforbindelse mellem klienten og serveren.
+
+Se [Cloudflare-guiden](/build/sdk/cloudflare), hvis du bruger Cloudflare Durable Objects.
+
+Installér SDK'et:
+
+```sh
+bun add @RedCode/sdk
+```
+
+## Opret en vært
+
+`RedCode.create()` returnerer en vært, som dit program selv er ansvarligt for. Brug `await using` til at frigive værtens router, Location-tjenester, fibers og pluginregistreringer, der er knyttet til et scope:
+
+```ts
+import { RedCode } from "@RedCode/sdk"
+
+await using RedCode = await RedCode.create()
+const session = await RedCode.sessions.create({
+  location: { directory: "/workspace" },
+})
+
+await RedCode.sessions.prompt({
+  sessionID: session.id,
+  text: "Review the current changes",
+})
+```
+
+Kald `await RedCode.close()` eksplicit, når eksplicit ressourcehåndtering ikke er
+tilgængelig.
+
+Den indlejrede vært bruger de samme Promise-værdier, deklarerede fejl, indstillinger for anmodninger og `AsyncIterable`-streams som `@RedCode/client`. Den stiller hele den genererede klient til rådighed og tilføjer aliaserne `sessions` og `events` som genveje til grupperne for sessioner og hændelser.
+
+## Worktrees
+
+Worktree-operationer kræver et `projectID`. Oprettelse og opdatering indlæser konfiguration og plugins fra projektets gemte kanoniske checkout. Ved visning læses kun den gemte fortegnelse; ved fjernelse aktiveres plugins fra det kanoniske checkout, og den registrerede strategi bruges. Fjernelsen mislykkes, hvis strategien ikke er tilgængelig.
+
+```ts
+const projectID = session.projectID
+const worktree = await RedCode.worktree.create({ projectID, name: "task" })
+await RedCode.worktree.refresh({ projectID })
+await RedCode.worktree.remove({ projectID, directory: worktree.directory, force: false })
+```
+
+Opdatering finder worktrees på tværs af kendte checkout-rødder ved hjælp af alle tilgængelige strategier. Registrér en brugerdefineret strategi via [et plugins worktree-transform](/build/plugins/server#worktrees).
+
+## Stream hændelser
+
+```ts
+for await (const event of RedCode.events.subscribe()) {
+  console.log(event.type)
+}
+```
+
+Send et `AbortSignal` via de genererede indstillinger for anmodningen, eller afbryd iterationen for at annullere læsning af svarindholdet.
+
+## Tilpas
+
+Tilpas din RedCode-instans ved at registrere plugins. Send plugins til
+`RedCode.create()` for at tilpasse agenter, modeller, værktøjer og anden adfærd, når
+den indlejrede vært starter:
+
+```ts
+import { Plugin } from "@RedCode/plugin"
+import { RedCode } from "@RedCode/sdk"
+
+const plugin = Plugin.define({
+  id: "customize-agent",
+  async setup(ctx) {
+    await ctx.agent.transform((agents) => {
+      agents.update("build", (agent) => {
+        agent.description = "Builds features and fixes bugs for our team"
+      })
+    })
+  },
+})
+
+await using RedCode = await RedCode.create({ plugins: [plugin] })
+```
+
+Kald `await RedCode.plugin(plugin)` for at registrere endnu et plugin efter start.
+
+Se den [fulde plugindokumentation](/build/plugins/server) for plugin-hooks,
+transforms, værktøjer og den komplette plugin-kontekst.

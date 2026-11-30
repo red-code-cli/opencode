@@ -1,0 +1,169 @@
+---
+title: "Plugin"
+description: "Aggiungi pacchetti npm o directory di plugin locali a RedCode in RedCode.json, e abilita o disabilita i plugin per ID o con un carattere jolly."
+---
+
+Aggiungi pacchetti pubblicati, pacchetti con versione, pacchetti con scope o directory di plugin locali a `RedCode.json(c)`.
+
+## Configurazione
+
+```jsonc title="RedCode.jsonc"
+{
+  "$schema": "https://RedCode.ai/config.json",
+  "plugins": [
+    "RedCode-acme-plugin",
+    "RedCode-acme-plugin@1.2.0",
+    "@acme/RedCode-plugin",
+    "./plugins/local",
+    "../shared/plugin",
+    "/absolute/path/plugin",
+    "file:///home/me/plugins/local",
+    {
+      "package": "@acme/RedCode-plugin",
+      "options": {
+        "agent": "reviewer",
+        "strict": true,
+      },
+    },
+  ],
+}
+```
+
+I percorsi relativi partono dalla posizione del file di configurazione che contiene la voce.
+
+I percorsi locali configurati devono essere directory. Un percorso a un singolo file viene saltato. Vedi [Caricamento](/build/plugins#load) per
+come RedCode trova ogni parte in una directory.
+
+Gli array di plugin dei file di configurazione applicabili vengono applicati dalla precedenza più bassa alla più alta invece di sostituirsi
+a vicenda.
+
+```text
+~/.config/RedCode/RedCode.jsonc
+./RedCode.jsonc
+./.RedCode/RedCode.jsonc
+```
+
+## Rilevamento dei plugin
+
+RedCode carica anche i file `.ts` e `.js` e le sottodirectory con pacchetti di plugin che trova al primo livello di ogni directory `.RedCode/plugins/` rilevata.
+
+```text
+.RedCode/
+└── plugins/
+    ├── concise.ts
+    ├── reviewer.js
+    └── acme-package/
+```
+
+RedCode cerca i plugin globali seguendo la stessa struttura nella propria directory di configurazione.
+
+```text
+~/.config/RedCode/plugins/
+```
+
+RedCode non rileva automaticamente una directory `plugins/` accanto a `RedCode.json(c)` nella radice del progetto. Configura esplicitamente le directory dei plugin al suo interno oppure spostala sotto `.RedCode/`.
+
+```jsonc title="RedCode.jsonc"
+{
+  "plugins": ["./plugins/local"]
+}
+```
+
+## Controllo
+
+Le voci dei plugin vengono elaborate in ordine. Anteponi `-` a un ID o a un carattere jolly per disabilitarlo, usa `*` per ogni plugin e
+usa `.*` per corrispondere a un prefisso di ID. Un ID successivo riabilita un plugin.
+
+```jsonc title="RedCode.jsonc"
+{
+  "plugins": ["*", "-RedCode.provider.*", "RedCode.provider.openai", "-acme.reviewer"]
+}
+```
+
+Per disabilitare l'avviso aggiunto ai nuovi fork, aggiungi `"-RedCode.fork-notice"` a `plugins`.
+
+Due plugin integrati ignorano le rimozioni, così un repository non può disattivare
+l'applicazione delle [policy](/policies): `RedCode.config.policy` e
+`RedCode.provider.RedCode`, la connessione Console che distribuisce la policy dell'organizzazione.
+
+## Gestione
+
+Installa, elenca, controlla, aggiorna o rimuovi i plugin globali dei pacchetti con la CLI.
+
+```sh
+RedCode plugin add RedCode-acme-plugin@1.2.0
+RedCode plugin list
+RedCode plugin list --builtin
+RedCode plugin check
+RedCode plugin update
+RedCode plugin update RedCode-acme-plugin
+RedCode plugin remove RedCode-acme-plugin@1.2.0
+```
+
+`plugin check` controlla gli aggiornamenti dei pacchetti con plugin server, solo GUI e solo TUI. `plugin update` aggiorna ogni pacchetto obsoleto;
+passa un pacchetto configurato per controllare o aggiornare solo quello. I plugin locali e le revisioni esatte dei pacchetti vengono
+saltati.
+
+Un pacchetto si aggiorna da solo quando indica cosa seguire: `name@latest`, un intervallo di versioni come `name@^1.2.0`,
+`name@~1.2.0`, `name@1.x` o `name@>=1.2.0 <2`, un branch Git come `github:acme/plugin#main` o un intervallo `semver:` di Git.
+RedCode lo controlla all'avvio e ogni 24 ore, installa una versione più recente e la ricarica. Un intervallo si sposta solo verso versioni
+al suo interno. Se la nuova versione non si carica, quella precedente continua a funzionare e resta installata.
+
+Un nome semplice (`name`) o un repository (`github:acme/plugin`) resta sulla versione installata. Così anche altri tag npm come
+`name@next` e i tag Git. `plugin check` segnala comunque i loro aggiornamenti e `plugin update` li installa. Le versioni esatte e gli
+hash dei commit sono bloccati.
+
+L'installazione dei pacchetti accetta nomi npm con versioni, tag o intervalli, più specifiche di pacchetto Git compatibili con npm.
+I repository Git possono usare scorciatoie hosted, HTTPS o SSH, compresi repository privati disponibili tramite le tue credenziali
+Git esistenti.
+
+```sh
+RedCode plugin add @acme/RedCode-plugin@latest
+RedCode plugin add github:acme/RedCode-plugin
+RedCode plugin add git+ssh://git@github.com/acme/RedCode-plugin.git#main
+RedCode plugin add 'github:acme/plugins#main::path:packages/RedCode-plugin'
+```
+
+I branch, i tag, gli hash completi dei commit e i selettori di sottodirectory dei repository `::path:` di npm sono supportati. Configura
+i percorsi locali direttamente; `plugin add` non accetta target tarball né alias npm.
+
+## Ricarica
+
+Le modifiche nelle directory di configurazione osservate vengono ricaricate automaticamente. All'avvio, il server carica subito i plugin in cache dei pacchetti,
+installa in background quelli mancanti e controlla gli aggiornamenti dei plugin npm e Git non bloccati. Le versioni npm esatte e
+gli hash completi dei commit Git restano bloccati. Le modifiche alle dipendenze locali non osservate
+possono comunque richiedere il riavvio di RedCode.
+
+```sh
+touch .RedCode/plugins/concise/index.ts
+RedCode service restart
+```
+
+## Desktop
+
+Un plugin che esporta `./gui-experimental` aggiunge anche pannelli, comandi o impostazioni a RedCode Desktop. L'app carica
+i plugin dal server che esegue, quindi configura il plugin nel tuo `RedCode.json(c)` globale per usarlo in ogni finestra.
+
+```jsonc title="~/.config/RedCode/RedCode.jsonc"
+{
+  "plugins": ["RedCode-acme-plugin"],
+}
+```
+
+**Settings > Extensions > Plugins** li elenca quando è selezionato il server dell'app. L'interruttore di un plugin disattiva solo
+la sua interfaccia desktop, e **Reload** lo carica di nuovo dopo un errore. Per disattivare l'intero plugin, aggiungi `-` e il suo ID a
+`plugins`, ad esempio `"-acme"`.
+
+## Terminale
+
+I plugin solo TUI sono configurati separatamente e restano attivi quando ti colleghi a un server remoto.
+
+```json title="cli.json"
+{
+  "plugins": ["RedCode-acme-cli"]
+}
+```
+
+<Card title="Build a plugin" href="/build/plugins">
+  Crea plugin che aggiungono strumenti, hook, integrazioni, comandi, agenti e altro comportamento.
+</Card>

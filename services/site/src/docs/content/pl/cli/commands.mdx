@@ -1,0 +1,634 @@
+---
+title: "Polecenia CLI"
+description: "Dokumentacja wiersza poleceń RedCode."
+---
+
+Każde polecenie przyjmuje `--help`, aby wyświetlić pełną listę flag, na przykład `RedCode run --help`. Niektóre polecenia korzystające z serwera przyjmują `--standalone`, aby uruchomić prywatny serwer, lub `--server <url>`, aby wskazać konkretny; sprawdź pomoc polecenia, aby poznać obsługiwane flagi.
+
+## run
+
+Wysyła wiadomość i wypisuje odpowiedź bez otwierania interaktywnego interfejsu.
+
+```bash
+$ RedCode run "Explain this repository"
+```
+
+### CI
+
+W CI przekaż klucz API dostawcy jako sekret i użyj trybu standalone, aby prywatny serwer go otrzymał. Na przykład to zadanie GitHub Actions przegląda kod pobranego repozytorium:
+
+```yaml
+name: RedCode review
+on: [pull_request]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --global @RedCode/cli
+      - run: RedCode run --standalone --model anthropic/claude-sonnet-5-5 "Review this repository for correctness and summarize any issues."
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+Wybierz model.
+
+```bash
+$ RedCode run --model anthropic/claude-sonnet-5-5 "Refactor parseToken"
+```
+
+Kontynuuj ostatnią sesję.
+
+```bash
+$ RedCode run --continue "Now handle the expired case"
+```
+
+Emituj JSON rozdzielany znakami nowej linii dla skryptów.
+
+```bash
+$ RedCode run --format json "List the TODO comments"
+```
+
+Dołącz pliki do wiadomości.
+
+```bash
+$ RedCode run --file src/server.ts --file src/client.ts "Review these for bugs"
+```
+
+Uruchom z konkretnym agentem.
+
+```bash
+$ RedCode run --agent build "Fix the failing test"
+```
+
+Kontynuuj konkretną sesję.
+
+```bash
+$ RedCode run --session ses_4f2a1c "Check edge cases"
+```
+
+Automatycznie zatwierdzaj uprawnienia, które nie są jawnie odmówione.
+
+```bash
+$ RedCode run --auto "Fix the failing test"
+```
+
+Utwórz sesję zarchiwizowaną, aby uruchomienia skryptowe lub CI nie trafiały do list sesji i skrzynki odbiorczej. Sesja nadal istnieje: `RedCode session list` ją uwzględnia, a Ty możesz otworzyć ją po ID.
+
+```bash
+$ RedCode run --archived "Review this diff"
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode run --help
+```
+
+## mini
+
+Uruchamia minimalny interaktywny interfejs zamiast pełnoekranowego TUI.
+
+```bash
+$ RedCode mini
+```
+
+Kontynuuj ostatnią sesję.
+
+```bash
+$ RedCode mini --continue
+```
+
+Zacznij z modelem i początkowym promptem.
+
+```bash
+$ RedCode mini --model anthropic/claude-sonnet-5-5 --prompt "Summarize this repository"
+```
+
+Kontynuuj konkretną sesję.
+
+```bash
+$ RedCode mini --session ses_4f2a1c
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode mini --help
+```
+
+## session
+
+Zarządza sesjami.
+
+```bash
+$ RedCode session list
+```
+
+Ogranicz listę i wypisz JSON.
+
+```bash
+$ RedCode session list --max-count 20 --format json
+```
+
+Usuń sesję i jej sesje podrzędne.
+
+```bash
+$ RedCode session delete ses_9c1b08
+```
+
+Wyeksportuj dane sesji jako JSON.
+
+```bash
+$ RedCode session export ses_4f2a1c
+```
+
+Ukryj poufne dane z zapisu rozmowy i plików podczas eksportu.
+
+```bash
+$ RedCode session export ses_4f2a1c --sanitize
+```
+
+Zaimportuj dane sesji z pliku JSON lub URL.
+
+```bash
+$ RedCode session import session.json
+```
+
+Zaimportuj do konkretnego katalogu.
+
+```bash
+$ RedCode session import session.json --directory ~/code/project
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode session --help
+```
+
+## auth
+
+Zarządza dostawcami AI i poświadczeniami.
+
+```bash
+$ RedCode auth list
+```
+
+Wyświetl je jako JSON.
+
+```bash
+$ RedCode auth list --format json
+```
+
+Zaloguj się do dostawcy.
+
+```bash
+$ RedCode auth login anthropic
+```
+
+Zaloguj się konkretną metodą uwierzytelniania.
+
+```bash
+$ RedCode auth login anthropic --method key
+```
+
+Wyloguj się z zapisanego konta.
+
+```bash
+$ RedCode auth logout anthropic work
+```
+
+Przełącz aktywne konto integracji.
+
+```bash
+$ RedCode auth switch anthropic work
+```
+
+Wyeksportuj zapisane poświadczenia i zaimportuj je na innej maszynie. Plik zawiera sekrety.
+
+```bash
+$ RedCode auth export anthropic > credentials.json
+$ RedCode auth import credentials.json
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode auth --help
+```
+
+## models
+
+Wyświetla każdy dostępny model.
+
+```bash
+$ RedCode models
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode models --help
+```
+
+## mcp
+
+Zarządza serwerami MCP (Model Context Protocol).
+
+```bash
+$ RedCode mcp list
+```
+
+Dodaj zdalny serwer.
+
+```bash
+$ RedCode mcp add context7 --url https://mcp.context7.com/mcp
+```
+
+Dodaj lokalny serwer do globalnej konfiguracji.
+
+```bash
+$ RedCode mcp add everything --global -- npx -y @modelcontextprotocol/server-everything
+```
+
+Dodaj lokalny serwer ze zmienną środowiskową.
+
+```bash
+$ RedCode mcp add everything --env LOG_LEVEL=debug -- npx -y @modelcontextprotocol/server-everything
+```
+
+Dodaj zdalny serwer z nagłówkiem.
+
+```bash
+$ RedCode mcp add context7 --url https://mcp.context7.com/mcp --header CONTEXT7_API_KEY=secret
+```
+
+Uwierzytelnij się ze zdalnym serwerem obsługującym OAuth.
+
+```bash
+$ RedCode mcp auth sentry
+```
+
+Usuń zapisane poświadczenia OAuth serwera.
+
+```bash
+$ RedCode mcp logout sentry
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode mcp --help
+```
+
+## plugin
+
+Zarządza pluginami.
+
+```bash
+$ RedCode plugin list
+```
+
+Uwzględnij wbudowane pluginy serwera.
+
+```bash
+$ RedCode plugin list --builtin
+```
+
+Zainstaluj plugin i dodaj go do globalnej konfiguracji.
+
+```bash
+$ RedCode plugin add @example/RedCode-tui
+```
+
+Sprawdź aktualizacje pluginów pakietowych.
+
+```bash
+$ RedCode plugin check
+```
+
+Zaktualizuj pluginy pakietowe.
+
+```bash
+$ RedCode plugin update
+```
+
+Usuń plugin z globalnej konfiguracji.
+
+```bash
+$ RedCode plugin remove @example/RedCode-tui
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode plugin --help
+```
+
+## stats
+
+Pokazuje statystyki użycia do udostępnienia.
+
+```bash
+$ RedCode stats
+```
+
+Pokaż ostatnie 7 dni.
+
+```bash
+$ RedCode stats --days 7
+```
+
+Pokaż użycie modeli.
+
+```bash
+$ RedCode stats --models
+```
+
+Pokaż szczegóły kosztów i tokenów.
+
+```bash
+$ RedCode stats --cost
+```
+
+Wypisz JSON zamiast raportu.
+
+```bash
+$ RedCode stats --json
+```
+
+Pokaż tylko bieżący projekt.
+
+```bash
+$ RedCode stats --project .
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode stats --help
+```
+
+## serve
+
+Uruchamia serwer API i webowy. Zobacz [Web](/cli/web).
+
+```bash
+$ RedCode serve
+```
+
+Nasłuchuj na wszystkich interfejsach na stałym porcie.
+
+```bash
+$ RedCode serve --hostname 0.0.0.0 --port 4096
+```
+
+Zezwól klientowi przeglądarkowemu z innego źródła.
+
+```bash
+$ RedCode serve --cors https://app.example.com
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode serve --help
+```
+
+## pair
+
+Wypisuje jednorazowe linki oraz kod QR pierwszego z nich, które logują przeglądarkę lub
+aplikację do serwera. Linki wygasają po 5 minutach i działają jednorazowo.
+
+```bash
+$ RedCode pair
+```
+
+Użyj zewnętrznego adresu URL w linkach.
+
+```bash
+$ RedCode pair --url https://dev.example.com
+```
+
+Paruj z dowolnego miejsca przez zdalny adres OpenTunnel. To udostępnia
+serwer w internecie, więc przy pierwszym włączeniu zdalnego dostępu wyjaśnia to
+i prosi o akceptację. Zobacz [Zdalny dostęp](/cli/web#remote-access).
+
+```bash
+$ RedCode pair --remote
+```
+
+Zaakceptuj bez pytania, na przykład w skrypcie bez terminala.
+
+```bash
+$ RedCode pair --remote --yes
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode pair --help
+```
+
+## service
+
+Zarządza serwerem w tle. Zobacz [Web](/cli/web).
+
+```bash
+$ RedCode service start
+```
+
+Uruchom go ponownie.
+
+```bash
+$ RedCode service restart
+```
+
+Pokaż jego status.
+
+```bash
+$ RedCode service status
+```
+
+Zatrzymaj go.
+
+```bash
+$ RedCode service stop
+```
+
+Odczytaj ustawienie.
+
+```bash
+$ RedCode service get hostname
+```
+
+Zmień ustawienie.
+
+```bash
+$ RedCode service set hostname 0.0.0.0
+```
+
+Zezwól na dodatkowe źródło CORS.
+
+```bash
+$ RedCode service set cors https://app.example.com
+```
+
+Przekaż zmienną środowiskową do procesu serwera.
+
+```bash
+$ RedCode service set env REDCODE_LOG_LEVEL DEBUG
+```
+
+Przywróć domyślną wartość ustawienia.
+
+```bash
+$ RedCode service unset hostname
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode service --help
+```
+
+## reload
+
+Wczytuje konfigurację ponownie bez restartowania serwera. Trwające sesje przechodzą na nowe usługi przy następnym przejściu między krokami.
+
+```bash
+$ RedCode reload
+```
+
+## api
+
+Wysyła żądanie do działającego serwera.
+
+```bash
+$ RedCode api GET /api/session
+```
+
+Wywołaj ID operacji z parametrem zapytania.
+
+```bash
+$ RedCode api session.list --param limit=10
+```
+
+Wyślij treść JSON.
+
+```bash
+$ RedCode api session.create --data '{"title": "New session"}'
+```
+
+Dodaj nagłówek żądania.
+
+```bash
+$ RedCode api GET /api/session -H "accept: application/json"
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode api --help
+```
+
+## acp
+
+Uruchamia serwer Agent Client Protocol przez standardowe wejście i wyjście dla integracji z edytorami. Działa do zamknięcia połączenia przez klienta.
+
+```bash
+$ RedCode acp
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode acp --help
+```
+
+## debug
+
+Udostępnia narzędzia debugowania i rozwiązywania problemów.
+
+```bash
+$ RedCode debug agents
+```
+
+Wyświetl źródła konfiguracji.
+
+```bash
+$ RedCode debug config
+```
+
+Zapisz zrzut sterty działającego serwera w tle i wypisz jego ścieżkę.
+
+```bash
+$ RedCode debug heap-dump
+```
+
+Zapisz zrzut w wybranym katalogu.
+
+```bash
+$ RedCode debug heap-dump --directory ./snapshots
+```
+
+Pokaż globalne ścieżki.
+
+```bash
+$ RedCode debug paths
+```
+
+Wypisz pojedynczą ścieżkę.
+
+```bash
+$ RedCode debug paths db
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode debug --help
+```
+
+## upgrade
+
+Aktualizuje RedCode do najnowszej lub konkretnej wersji. Alias: `update`.
+
+```bash
+$ RedCode upgrade
+```
+
+Zaktualizuj do konkretnej wersji konkretnym menedżerem pakietów.
+
+```bash
+$ RedCode upgrade 2.0.21 --method bun
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode upgrade --help
+```
+
+## uninstall
+
+Zatrzymuje usługi w tle, usuwa globalny cache i odinstalowuje RedCode. Dane sesji, konfiguracja i
+stan nie są usuwane.
+
+```bash
+$ RedCode uninstall
+```
+
+Podejrzyj, co zostanie usunięte.
+
+```bash
+$ RedCode uninstall --dry-run
+```
+
+Wyświetl wszystkie podpolecenia i flagi.
+
+```bash
+$ RedCode uninstall --help
+```

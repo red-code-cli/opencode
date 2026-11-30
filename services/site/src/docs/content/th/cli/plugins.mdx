@@ -1,0 +1,62 @@
+---
+title: "ปลั๊กอิน CLI"
+description: "โหลดปลั๊กอิน TUI จาก RedCode config ใน CLI และเพิ่มปลั๊กอินเฉพาะ CLI พร้อมตัวเลือกใน cli.json"
+---
+
+ปลั๊กอินที่กำหนดค่าใน `RedCode.json(c)` และมีคอมโพเนนต์ TUI จะถูกโหลดโดย CLI โดยอัตโนมัติ หากต้องการเรียนรู้วิธี
+สร้างปลั๊กอิน ดู[การสร้างปลั๊กอิน](/build/plugins) คุณไม่จำเป็นต้องเพิ่มแพ็กเกจเดียวกันลงใน `cli.json` CLI
+จะได้รับรายการปลั๊กอินที่ใช้งานอยู่จากเซิร์ฟเวอร์ RedCode ที่เชื่อมต่ออยู่ จึงใช้งานได้เช่นกันเมื่อเซิร์ฟเวอร์อยู่ระยะไกล
+
+ใช้ `cli.json` สำหรับปลั๊กอินเฉพาะ CLI ปลั๊กอินเหล่านี้ทำงานในเครื่องภายในเทอร์มินัลและยังคงทำงานอยู่เมื่อ CLI เชื่อมต่อ
+กับเซิร์ฟเวอร์ระยะไกล
+
+```json title="cli.json"
+{
+  "plugins": [
+    "RedCode.example",
+    "RedCode.example@1.0.0",
+    "@example/RedCode-tui",
+    "@example/RedCode-tui@1.0.0",
+    "./plugins/status",
+    "../plugins/status",
+    "/home/user/plugins/status",
+    "file:///home/user/plugins/status"
+  ]
+}
+```
+
+รายการจะถูกประมวลผลตามลำดับ เติม `-` นำหน้า ID หรือไวลด์การ์ดเพื่อปิดใช้งานปลั๊กอินที่ตรงกัน
+
+```json title="cli.json"
+{
+  "plugins": ["*", "-RedCode.notifications", "-team.*"]
+}
+```
+
+ส่งตัวเลือกของปลั๊กอินในรูปแบบออบเจกต์
+
+```json title="cli.json"
+{
+  "plugins": [
+    {
+      "package": "@example/RedCode-tui",
+      "options": {
+        "compact": true
+      }
+    }
+  ]
+}
+```
+
+RedCode ยังค้นพบปลั๊กอินภายใต้ไดเรกทอรีการกำหนดค่าส่วนกลางและไดเรกทอรี `.RedCode` ของโปรเจกต์ แต่ละปลั๊กอินใช้
+โครงสร้างเดียวกับแพ็กเกจที่เผยแพร่ โดยมี entrypoint ของเซิร์ฟเวอร์และ TUI อยู่ด้วยกัน
+
+```text title="Plugin discovery paths"
+<global-config>/plugins/status/index.ts
+<global-config>/plugins/status/tui.ts
+<project>/.RedCode/plugins/status/index.ts
+<project>/.RedCode/plugins/status/tui.ts
+```
+
+ปลั๊กอินที่ค้นพบสามารถ import `@RedCode/plugin/tui` ได้โดยตรง RedCode จะค้นหาแพ็กเกจให้ตอนรัน ดูตัวอย่างได้ที่
+[การสร้างปลั๊กอิน TUI](/build/plugins/cli)
