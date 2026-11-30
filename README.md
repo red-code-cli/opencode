@@ -1,13 +1,6 @@
-<p align="center">
-  <a href="https://RedCode.ai">
-    <picture>
-      <source srcset=".github/assets/logo-ornate-dark.svg" media="(prefers-color-scheme: dark)">
-      <source srcset=".github/assets/logo-ornate-light.svg" media="(prefers-color-scheme: light)">
-      <img src=".github/assets/logo-ornate-light.svg" alt="RedCode logo">
-    </picture>
-  </a>
-</p>
-<p align="center">The open source AI coding agent.</p>
+# RedCode
+
+<p align="center">RedCode is a coding agent for Linux arm64, built by Roshan Hacker.</p>
 <p align="center">
   <a href="https://RedCode.ai/discord"><img alt="Discord" src="https://img.shields.io/discord/1391832426048651334?style=flat-square&label=discord" /></a>
   <a href="https://www.npmjs.com/package/@RedCode/cli"><img alt="npm" src="https://img.shields.io/npm/v/@RedCode/cli?style=flat-square" /></a>
