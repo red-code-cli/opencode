@@ -18,11 +18,11 @@ jobs:
       - name: Set up Bun and install dependencies
         uses: ./.github/actions/setup-bun
 
-      - name: Build CLI for linux-arm64 only
+      - name: Build CLI for linux-arm64 only (with web UI)
         working-directory: packages/cli
         env:
           OPENCODE_TARGET: linux-arm64
-        run: bun run script/build.ts --skip-web-ui
+        run: bun run script/build.ts
 
       - name: Package
         run: |
@@ -31,11 +31,26 @@ jobs:
           install -m 0755 packages/cli/dist/cli-linux-arm64/bin/opencode release/opencode
           tar -czf release/opencode-linux-arm64.tar.gz -C release opencode
 
-      - name: Smoke test CLI
+      - name: Smoke test CLI, server and web UI
         run: |
           set -euo pipefail
           ./release/opencode --version
           ./release/opencode --help | head -20
+          ./release/opencode serve --help | head -20
+          test -d packages/app/dist
+          test -n "$(ls -A packages/app/dist)"
+          ./release/opencode serve --hostname 127.0.0.1 --port 4096 > /tmp/redcode-server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          code="000"
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /tmp/redcode-index.html -w "%{http_code}" --max-time 2 http://127.0.0.1:4096/ || true)
+            if [ "$code" != "000" ] && [ -n "$code" ]; then break; fi
+            sleep 1
+          done
+          echo "HTTP status from server: $code"
+          tail -20 /tmp/redcode-server.log || true
+          test "$code" != "000"
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
