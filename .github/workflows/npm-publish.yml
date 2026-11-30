@@ -1,0 +1,176 @@
+name: Publish RedCode CLI to npm (binary only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-24.04 }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: darwin-x64, runner: ubuntu-24.04 }
+          - { target: darwin-arm64, runner: ubuntu-24.04-arm }
+          - { target: win32-x64, runner: ubuntu-24.04 }
+          - { target: win32-arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun and install dependencies
+        uses: ./.github/actions/setup-bun
+
+      - name: Build binary for ${{ matrix.target }}
+        working-directory: packages/cli
+        env:
+          OPENCODE_TARGET: ${{ matrix.target }}
+          OPENCODE_CHANNEL: latest
+          OPENCODE_VERSION: 1.0.0
+        run: bun run script/build.ts
+
+      - name: Collect binary
+        run: |
+          set -euo pipefail
+          mkdir -p "artifacts/${{ matrix.target }}"
+          file="$(find "packages/cli/dist/cli-${{ matrix.target }}/bin" -maxdepth 1 -type f | head -1)"
+          test -n "$file"
+          cp "$file" "artifacts/${{ matrix.target }}/"
+          ls -la "artifacts/${{ matrix.target }}"
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.target }}
+          path: artifacts/${{ matrix.target }}
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: artifacts
+
+      - name: Assemble binary-only npm packages
+        run: |
+          set -euo pipefail
+          VERSION=1.0.0
+          rm -rf dist-npm
+          mkdir -p dist-npm/main/bin
+
+          cat > dist-npm/main/bin/opencode.js <<'LAUNCHER'
+          #!/usr/bin/env node
+          const os = require("node:os")
+          const path = require("node:path")
+          const { spawnSync } = require("node:child_process")
+
+          const platform = os.platform()
+          const arch = os.arch()
+          const pkg = `redcode-cli-${platform}-${arch}`
+
+          let binary
+          try {
+            const dir = path.dirname(require.resolve(`${pkg}/package.json`))
+            binary = path.join(dir, "bin", platform === "win32" ? "opencode.exe" : "opencode")
+          } catch {
+            console.error(`RedCode CLI binary for ${platform}-${arch} is not available.`)
+            process.exit(1)
+          }
+
+          const result = spawnSync(binary, process.argv.slice(2), { stdio: "inherit" })
+          if (result.error) {
+            console.error(result.error.message)
+            process.exit(1)
+          }
+          process.exit(result.status ?? 1)
+          LAUNCHER
+          chmod +x dist-npm/main/bin/opencode.js
+
+          cat > dist-npm/main/package.json <<EOF
+          {
+            "name": "redcode-cli",
+            "version": "$VERSION",
+            "description": "RedCode CLI - compiled binary distribution",
+            "bin": { "opencode": "./bin/opencode.js", "redcode": "./bin/opencode.js" },
+            "files": ["bin", "README.md"],
+            "engines": { "node": ">=18" },
+            "license": "UNLICENSED",
+            "optionalDependencies": {
+              "redcode-cli-linux-x64": "$VERSION",
+              "redcode-cli-linux-arm64": "$VERSION",
+              "redcode-cli-darwin-x64": "$VERSION",
+              "redcode-cli-darwin-arm64": "$VERSION",
+              "redcode-cli-win32-x64": "$VERSION",
+              "redcode-cli-win32-arm64": "$VERSION"
+            }
+          }
+          EOF
+
+          cat > dist-npm/main/README.md <<'README'
+          # RedCode CLI
+
+          RedCode is a coding agent for Linux, macOS and Windows. This npm package installs a compiled
+          binary for your platform through optional dependencies. No source code is included.
+
+          ```sh
+          npm install -g redcode-cli
+          opencode --help
+          ```
+
+          Isko Roshan Hacker Ne banaya Hai.
+          README
+
+          for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64 win32-arm64; do
+            os="${target%%-*}"
+            arch="${target##*-}"
+            pkgdir="dist-npm/$target"
+            mkdir -p "$pkgdir/bin"
+            bin="opencode"
+            if [ "$os" = "win32" ]; then bin="opencode.exe"; fi
+            cp "artifacts/bin-$target/"* "$pkgdir/bin/$bin"
+            chmod +x "$pkgdir/bin/$bin" || true
+            cat > "$pkgdir/package.json" <<EOF
+          {
+            "name": "redcode-cli-$target",
+            "version": "$VERSION",
+            "description": "RedCode CLI binary for $target",
+            "os": ["$os"],
+            "cpu": ["$arch"],
+            "files": ["bin"],
+            "license": "UNLICENSED"
+          }
+          EOF
+          done
+
+          echo "Packages assembled:"
+          find dist-npm -name package.json -print
+
+      - name: Publish platform packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm config set //registry.npmjs.org/:_authToken="$NODE_AUTH_TOKEN"
+          for target in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64 win32-arm64; do
+            npm publish "dist-npm/$target" --access public
+          done
+
+      - name: Publish main package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm config set //registry.npmjs.org/:_authToken="$NODE_AUTH_TOKEN"
+          npm publish dist-npm/main --access public
